@@ -59,26 +59,20 @@ program_started_at = time.monotonic()  # wird in main() nochmal exakt gesetzt
 HEARTBEAT_URL = API_URL.replace("/api/press", "/api/heartbeat")
 HEARTBEAT_INTERVAL_SECONDS = 300  # alle 5 Minuten, unabhängig von echten Knopfdrücken
 
-BUZZER_STATUS_URL = API_URL.replace("/api/press", "/api/buzzer-status")
-# Wie oft der Pi nachfragt, ob der Buzzer an/aus sein soll. 30 s statt vorher 5 s,
-# um die Vercel-Rechenzeit (Fluid Active CPU) zu schonen - der Buzzer reagiert
-# dadurch bis zu 30 s verzögert auf ein "aus".
-BUZZER_POLL_INTERVAL_SECONDS = 30
-BUZZER_REPEAT_SECONDS = 20  # Wiederholung des Doppel-Pieps, siehe Anforderungsdokument Abschnitt 6
-BUZZER_FREQUENCY_HZ = 2000
+# Seit v2.5.0 gibt es KEIN Erinnerungs-Piepen mehr (Opa hört es nicht) - der
+# Pi fragt den Server deshalb auch nicht mehr nach einem Buzzer-Status.
+# Geblieben ist nur das kurze "Ding-Dong" direkt beim Knopfdruck.
+BUZZER_FREQUENCY_HZ = 2000  # Startfrequenz beim Anlegen des PWM-Objekts
 BUZZER_DUTY_CYCLE_PERCENT = 30  # entspricht "Tastverhältnis/Lautstärke 0,3"
-BEEP_DURATION_SECONDS = 0.15
-BEEP_GAP_SECONDS = 0.15
 
 # Bestätigungston direkt beim Knopfdruck: aufsteigendes "Ding-Dong"
-# (tief -> hoch). Klingt bewusst anders als der Erinnerungs-Doppelpiep
-# (zweimal gleich hoch), damit Opa beides auseinanderhalten kann.
+# (tief -> hoch), damit Opa hört, dass der Knopf reagiert hat.
 CONFIRM_TONES = [(1000, 0.12), (1500, 0.30)]  # (Frequenz in Hz, Dauer in Sekunden)
 CONFIRM_GAP_SECONDS = 0.05
 
-# Der Piezo wird von zwei Threads benutzt (Erinnerung + Bestätigung). Das
-# PWM-Objekt wird deshalb nur EINMAL angelegt und hier geteilt; das Lock sorgt
-# dafür, dass nie zwei Töne gleichzeitig durcheinander gespielt werden.
+# Das PWM-Objekt für den Piezo wird nur EINMAL angelegt und hier geteilt; das
+# Lock sorgt dafür, dass sich zwei schnell aufeinanderfolgende Ding-Dongs nie
+# gegenseitig ins Wort fallen.
 buzzer_pwm = None
 buzzer_lock = threading.Lock()
 
@@ -155,19 +149,6 @@ def heartbeat_loop():
         time.sleep(HEARTBEAT_INTERVAL_SECONDS)
 
 
-def double_beep(pwm):
-    with buzzer_lock:
-        # Frequenz explizit setzen, weil confirm_beep() sie zwischendurch ändert.
-        pwm.ChangeFrequency(BUZZER_FREQUENCY_HZ)
-        pwm.start(BUZZER_DUTY_CYCLE_PERCENT)
-        time.sleep(BEEP_DURATION_SECONDS)
-        pwm.stop()
-        time.sleep(BEEP_GAP_SECONDS)
-        pwm.start(BUZZER_DUTY_CYCLE_PERCENT)
-        time.sleep(BEEP_DURATION_SECONDS)
-        pwm.stop()
-
-
 def confirm_beep():
     # Kurzes "Ding-Dong" als Rückmeldung für Opa: Knopf hat reagiert.
     if buzzer_pwm is None:
@@ -183,8 +164,6 @@ def confirm_beep():
                 buzzer_pwm.start(BUZZER_DUTY_CYCLE_PERCENT)
                 time.sleep(duration)
                 buzzer_pwm.stop()
-            # Zurück auf die Standardfrequenz für den Erinnerungs-Piep.
-            buzzer_pwm.ChangeFrequency(BUZZER_FREQUENCY_HZ)
     except Exception:
         # Ein Fehler beim Piepen darf das Senden nie beeinträchtigen.
         logging.exception("Bestätigungston konnte nicht abgespielt werden.")
@@ -193,7 +172,8 @@ def confirm_beep():
 def init_buzzer():
     # Legt das gemeinsame PWM-Objekt für den Piezo an (einmalig beim Start).
     # Schlägt das fehl (z.B. zu alte rpi-lgpio-Version ohne PWM), bleibt
-    # buzzer_pwm = None: Knopf + Heartbeat laufen trotzdem normal weiter.
+    # buzzer_pwm = None: Knopf + Heartbeat laufen trotzdem normal weiter,
+    # nur ohne Ding-Dong.
     global buzzer_pwm
     logging.info("Initialisiere Piezo auf GPIO%s ...", BUZZER_PIN)
     try:
@@ -206,55 +186,6 @@ def init_buzzer():
             "(pip install --upgrade rpi-lgpio auf dem Pi probieren).",
             BUZZER_PIN,
         )
-
-
-def buzzer_loop():
-    logging.info("Buzzer-Thread gestartet.")
-
-    # Ohne funktionierenden Piezo braucht der Erinnerungs-Thread nicht zu laufen
-    # (Fehler wurde bereits in init_buzzer() geloggt).
-    if buzzer_pwm is None:
-        logging.error("Kein Piezo verfügbar - Buzzer-Thread wird beendet.")
-        return
-    pwm = buzzer_pwm
-
-    logging.info(
-        "Buzzer-Thread bereit, frage %s alle %s Sekunden ab.",
-        BUZZER_STATUS_URL,
-        BUZZER_POLL_INTERVAL_SECONDS,
-    )
-    last_beep_at = 0.0
-
-    while True:
-        should_buzz = False
-        try:
-            response = requests.get(
-                BUZZER_STATUS_URL, headers={"x-api-key": API_SECRET}, timeout=10
-            )
-            response.raise_for_status()
-            should_buzz = bool(response.json().get("shouldBuzz", False))
-            logging.info("Buzzer-Status abgefragt: shouldBuzz=%s", should_buzz)
-        except requests.RequestException as error:
-            logging.error("Buzzer-Status-Abfrage fehlgeschlagen: %s", error)
-        except Exception:
-            # Unerwartete Fehler (z.B. kaputte JSON-Antwort) sollen den Thread
-            # nicht mehr lautlos beenden, sondern sichtbar sein und die
-            # Schleife läuft trotzdem weiter.
-            logging.exception("Unerwarteter Fehler bei der Buzzer-Status-Abfrage.")
-
-        # Wiederholung alle BUZZER_REPEAT_SECONDS, solange shouldBuzz aktiv bleibt.
-        # Sobald der Server "false" liefert (Abend-Druck registriert), piept es beim
-        # naechsten Poll-Zyklus nicht mehr weiter.
-        try:
-            now = time.monotonic()
-            if should_buzz and (now - last_beep_at) >= BUZZER_REPEAT_SECONDS:
-                logging.info("Erinnerung aktiv: Doppel-Piep")
-                double_beep(pwm)
-                last_beep_at = time.monotonic()
-        except Exception:
-            logging.exception("Fehler beim Piepen, Buzzer-Thread läuft trotzdem weiter.")
-
-        time.sleep(BUZZER_POLL_INTERVAL_SECONDS)
 
 
 def main():
@@ -275,10 +206,6 @@ def main():
     # Läuft nebenbei im Hintergrund, damit der Heartbeat nicht von echten
     # Knopfdrücken abhängt und diese auch nicht blockiert.
     threading.Thread(target=heartbeat_loop, daemon=True).start()
-
-    # Läuft ebenfalls nebenbei: pollt den Buzzer-Status und steuert den Piezo,
-    # unabhängig vom Knopfdruck-Listener.
-    threading.Thread(target=buzzer_loop, daemon=True).start()
 
     logging.info("Warte auf Knopfdruck an GPIO%s ...", BUTTON_PIN)
     try:

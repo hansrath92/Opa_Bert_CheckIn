@@ -53,7 +53,7 @@ function MoonGlyph() {
 }
 
 // Icon im Kopf der Status-Kachel - eines pro Gesamtzustand.
-function StateGlyph({ state }: { state: "done" | "waiting" | "alarm" | "reminder" }) {
+function StateGlyph({ state }: { state: "done" | "waiting" | "alarm" }) {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       {state === "done" && <path d="M20 6 9 17l-5-5" />}
@@ -67,12 +67,6 @@ function StateGlyph({ state }: { state: "done" | "waiting" | "alarm" | "reminder
         <>
           <path d="M10.29 3.86 1.82 18a1.5 1.5 0 0 0 1.28 2.25h17.8A1.5 1.5 0 0 0 22.18 18L13.71 3.86a1.5 1.5 0 0 0-2.42 0z" />
           <path d="M12 9v4M12 17h.01" />
-        </>
-      )}
-      {state === "reminder" && (
-        <>
-          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </>
       )}
     </svg>
@@ -102,12 +96,6 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [openIncidents, setOpenIncidents] = useState<Incident[]>([]);
-  const [reminderStatus, setReminderStatus] = useState<"idle" | "sending">("idle");
-  const [buzzerActiveSince, setBuzzerActiveSince] = useState<Date | null>(null);
-  // Wann die Erinnerung zuletzt bewusst gestoppt wurde (falls heute schon mal
-  // geschehen) - macht auf "Heute" transparent, dass sie nicht einfach
-  // kommentarlos verschwunden, sondern gezielt beendet wurde.
-  const [snoozedAt, setSnoozedAt] = useState<Date | null>(null);
   const [metOpaStatus, setMetOpaStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [standDownStatus, setStandDownStatus] = useState<"idle" | "sending">("idle");
   const [myDeadline, setMyDeadline] = useState<Date | null>(null);
@@ -152,21 +140,6 @@ export default function Home() {
       }
     }
 
-    async function loadBuzzer() {
-      try {
-        const response = await fetch("/api/buzzer-live-status");
-        if (response.ok) {
-          const { shouldBuzz, activeSince, snoozedAt: snoozed } = await response.json();
-          if (!cancelled) {
-            setBuzzerActiveSince(shouldBuzz && activeSince ? new Date(activeSince) : null);
-            setSnoozedAt(snoozed ? new Date(snoozed) : null);
-          }
-        }
-      } catch {
-        // Live-Status ist informativ, ein Fehler hier blockiert die Hauptanzeige nicht
-      }
-    }
-
     // Persönliche Abend-Deadline GENAU dieses eingeloggten Nutzers (aus seinen
     // eigenen Benachrichtigungs-Einstellungen, automatisch oder fest).
     async function loadDeadline() {
@@ -182,14 +155,14 @@ export default function Home() {
     }
 
     async function load() {
-      // Alle vier GLEICHZEITIG statt nacheinander laden. Vorher wurde die
+      // Alle drei GLEICHZEITIG statt nacheinander laden. Vorher wurde die
       // Seite schon nach der ersten Abfrage als "geladen" markiert, während
-      // Alarm-/Erinnerungs-Status noch mit ihren Startwerten dastanden - beim
+      // Alarm-Status noch mit seinem Startwert dastand - beim
       // erneuten Mounten (z.B. Heute -> Verlauf -> Heute, React baut die Seite
       // dann komplett neu auf) blitzte deshalb kurz "Alles in Ordnung" auf,
       // bevor der tatsächliche Zustand eine Sekunde später nachkam. Parallel
-      // laden behebt das UND ist insgesamt schneller (eine Wartezeit statt vier).
-      await Promise.allSettled([loadVerlauf(), loadIncidents(), loadBuzzer(), loadDeadline()]);
+      // laden behebt das UND ist insgesamt schneller (eine Wartezeit statt drei).
+      await Promise.allSettled([loadVerlauf(), loadIncidents(), loadDeadline()]);
       if (cancelled) return;
       setLastUpdated(new Date());
       setNow(new Date());
@@ -232,34 +205,10 @@ export default function Home() {
       });
       if (response.ok) {
         setOpenIncidents((prev) => prev.filter((i) => i.type !== "evening"));
-        // Piepser bei Opa ist jetzt aus - optimistisch sofort anzeigen, der
-        // nächste 30-Sekunden-Poll bestätigt es.
-        setBuzzerActiveSince(null);
       }
       setStandDownStatus("idle");
     } catch {
       setStandDownStatus("idle");
-    }
-  }
-
-  async function handleRemindOpa() {
-    const nextActive = !isBuzzerActive;
-    setReminderStatus("sending");
-    try {
-      const response = await fetch("/api/buzzer-trigger", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contact_id: contact.id, active: nextActive }),
-      });
-      if (response.ok) {
-        // Optimistisch sofort anzeigen, der nächste 30-Sekunden-Poll bestätigt/korrigiert.
-        const now = new Date();
-        setBuzzerActiveSince(nextActive ? now : null);
-        setSnoozedAt(nextActive ? null : now);
-      }
-      setReminderStatus("idle");
-    } catch {
-      setReminderStatus("idle");
     }
   }
 
@@ -277,7 +226,6 @@ export default function Home() {
   const hasOpenIncident = openIncidents.length > 0;
   const morningIncidentOpen = openIncidents.some((i) => i.type === "morning");
   const eveningIncidentOpen = openIncidents.some((i) => i.type === "evening");
-  const isBuzzerActive = buzzerActiveSince !== null;
   // "Gute Nacht" kommt erst dran, wenn "Guten Morgen" schon vorliegt - sonst
   // zeigte die Kachel direkt nach Mitternacht fälschlich schon den Abend-
   // Countdown an, obwohl der Morgen noch gar nicht passiert ist. Ebenso: hat
@@ -310,20 +258,17 @@ export default function Home() {
   const wasLatePress = evening !== null && myDeadline !== null && new Date(evening.created_at) > myDeadline;
 
   // Gesamtzustand der Kachel, bestimmt Hintergrund-/Textfarbe.
-  const tileState: "alarm" | "reminder" | "waiting" | "done" = hasOpenIncident
+  const tileState: "alarm" | "waiting" | "done" = hasOpenIncident
     ? "alarm"
-    : isBuzzerActive
-    ? "reminder"
     : morningPending || deadlinePending
     ? "waiting"
     : "done";
   const tileColors = {
     alarm: { bg: "bg-warning-bg", text: "text-warning" },
-    reminder: { bg: "bg-info-bg", text: "text-info" },
     waiting: { bg: "bg-info-bg", text: "text-info" },
     done: { bg: "bg-success-bg", text: "text-success-text" },
   }[tileState];
-  const tileGlyph = tileState === "done" ? "done" : tileState === "reminder" ? "reminder" : tileState === "alarm" ? "alarm" : "waiting";
+  const tileGlyph = tileState;
 
   // Zustand der "Guten Morgen"-Zeile. Fehlt der Morgen, aber "Gute Nacht" ist
   // schon da, zeigen wir bewusst nichts Alarmierendes mehr an ("–", neutral) -
@@ -383,14 +328,6 @@ export default function Home() {
                         : `${PRESS_LABEL.morning} fehlt seit heute Morgen.`}
                     </p>
                   </>
-                ) : isBuzzerActive ? (
-                  <>
-                    <p className="text-lg font-bold">
-                      Opa wurde um {buzzerActiveSince && getBerlinTimeLabel(buzzerActiveSince)} Uhr erinnert und wird
-                      alle 20 Sek. mit einem Piepton erinnert zu drücken.
-                    </p>
-                    <p className="mt-0.5 text-sm text-foreground">Hier nochmals antippen zum Stoppen der Erinnerung</p>
-                  </>
                 ) : morningPending ? (
                   <>
                     <p className="text-lg font-bold">{PRESS_LABEL.morning} kommt noch.</p>
@@ -430,15 +367,6 @@ export default function Home() {
             <StatusRow icon={<SunGlyph />} label={PRESS_LABEL.morning} value={morningRow.value} state={morningRow.state} />
             <StatusRow icon={<MoonGlyph />} label={PRESS_LABEL.evening} value={eveningRow.value} state={eveningRow.state} />
 
-            {/* Transparent machen, DASS und WANN eine Erinnerung bewusst gestoppt
-                wurde - sonst wirkt es, als wäre "Erinnerung aktiv" kommentarlos
-                verschwunden. Bei Entwarnung steht der Grund schon oben, hier nicht
-                nochmal doppelt erwähnen. */}
-            {snoozedAt && !isBuzzerActive && !todayStandDown && (
-              <p className="text-center text-xs opacity-80">
-                Erinnerung wurde um {getBerlinTimeLabel(snoozedAt)} Uhr zurückgesetzt.
-              </p>
-            )}
           </div>
 
           {hasOpenIncident ? (
@@ -454,24 +382,6 @@ export default function Home() {
                 </svg>
                 Opa anrufen
               </a>
-
-              {!evening && (
-                <button
-                  data-onboarding="remind"
-                  onClick={handleRemindOpa}
-                  disabled={reminderStatus === "sending"}
-                  className={`min-h-[56px] p-4 text-center text-lg font-medium text-white ${
-                    isBuzzerActive ? "bg-warning" : "bg-accent active:bg-accent-hover"
-                  }`}
-                  style={{ borderRadius: "var(--radius-card)" }}
-                >
-                  {reminderStatus === "sending"
-                    ? "Wird ausgelöst…"
-                    : isBuzzerActive
-                    ? "Antippen zum Stoppen der Erinnerung"
-                    : "Opa erinnern"}
-                </button>
-              )}
 
               {openIncidents.map((incident) => (
                 <div
@@ -507,24 +417,6 @@ export default function Home() {
             </>
           ) : (
             <>
-              {!evening && (
-                <button
-                  data-onboarding="remind"
-                  onClick={handleRemindOpa}
-                  disabled={reminderStatus === "sending"}
-                  className={`min-h-[56px] p-4 text-center text-lg font-medium ${
-                    isBuzzerActive ? "bg-warning text-white" : "border border-border bg-card"
-                  }`}
-                  style={{ borderRadius: "var(--radius-card)" }}
-                >
-                  {reminderStatus === "sending"
-                    ? "Wird ausgelöst…"
-                    : isBuzzerActive
-                    ? "Antippen zum Stoppen der Erinnerung"
-                    : "Opa erinnern"}
-                </button>
-              )}
-
               <SevenDayOverview presses={presses} standDowns={standDowns} />
             </>
           )}

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.5.0 – 2026-12-26
+- Erinnerungs-Piepen bei Opa entfernt (er hört es nicht), das Ding-Dong beim Drücken bleibt. Button "Opa erinnern", blauer "wird erinnert"-Zustand und Piepser-Texte in Rundgang/Hilfe/Verlauf entfernt. `/api/buzzer-status` antwortet nur noch "nicht piepen" (für den alten Pi-Stand), DB unverändert - Pi-Skript muss auf dem Pi aktualisiert werden
+
 ## 2.4.2 – 2026-11-18
 - Pi fragt den Buzzer-Status nur noch alle 30 statt alle 5 Sekunden ab (spart Vercel-Rechenzeit); der Buzzer geht nach einem Druck dadurch bis zu 30 Sekunden später aus - Pi-Dienst muss neu gestartet werden
 

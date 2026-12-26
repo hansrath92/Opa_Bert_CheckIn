@@ -1,5 +1,5 @@
 [Unit]
-Description=Opa-Checkin taeglicher Neustart (gegen haengende Buzzer-Threads)
+Description=Opa-Checkin taeglicher Neustart (vorbeugend gegen seltene Haenger)
 
 [Service]
 Type=oneshot

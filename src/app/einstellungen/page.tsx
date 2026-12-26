@@ -231,7 +231,7 @@ function MeineBenachrichtigungenBereich() {
               {settings.notify_on_missed_checkin && (
                 <div className="flex flex-col gap-3 p-4">
                   <span className="text-sm font-medium">
-                    Wie schnell willst du benachrichtigt werden, wenn Opa den Buzzer nicht gedrückt hat?
+                    Wie schnell willst du benachrichtigt werden, wenn Opa den Knopf nicht gedrückt hat?
                   </span>
                   <label className="flex items-center gap-2 text-sm">
                     <input
@@ -680,12 +680,9 @@ function SoFunktioniertsBereich() {
       <div className="flex flex-col gap-1 p-4">
         <p className="text-sm font-medium">Wenn sich Opa nicht meldet</p>
         <p className="text-sm text-foreground-secondary">
-          Fehlt die {PRESS_LABEL.evening}-Meldung zur erwarteten Zeit, passiert Folgendes:
+          Fehlt die {PRESS_LABEL.evening}-Meldung zur erwarteten Zeit, bekommst du eine Nachricht auf dein Handy.
+          Bei Opa zuhause piept nichts zur Erinnerung – ruf ihn am besten direkt an.
         </p>
-        <ul className="mt-1 flex flex-col gap-0.5 text-sm text-foreground-secondary">
-          <li>• Bei Opa zuhause piept ein kleiner Summer alle 20 Sekunden, um ihn ans Drücken zu erinnern</li>
-          <li>• Du bekommst eine Nachricht auf dein Handy</li>
-        </ul>
       </div>
 
       <div className="flex flex-col gap-1 p-4">
@@ -708,10 +705,6 @@ function SoFunktioniertsBereich() {
         <p className="text-sm font-medium">Wenn eine Meldung fehlt – was du tun kannst</p>
         <ul className="mt-1 flex flex-col gap-0.5 text-sm text-foreground-secondary">
           <li>• <span className="font-medium text-foreground">Opa anrufen</span> – direkt aus der App</li>
-          <li>
-            • <span className="font-medium text-foreground">Opa erinnern</span> – löst sofort den Piepton bei ihm
-            aus, auch außerhalb der üblichen Zeit
-          </li>
           <li>
             • <span className="font-medium text-foreground">Alles in Ordnung</span> – falls du weißt, dass es ihm
             gut geht, er aber einfach nicht gedrückt hat (z.B. beim Arzt), gibst du Entwarnung – das informiert

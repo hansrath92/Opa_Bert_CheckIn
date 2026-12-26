@@ -6,11 +6,9 @@ import { PRESS_LABEL } from "@/lib/naming";
 import { buildLastDayKeys, weekdayLabelForDateKey } from "@/lib/days";
 
 type Press = { type: "morning" | "evening"; created_at: string };
-type Reminder = { contact_name: string; created_at: string };
 type StandDown = { contact_name: string; created_at: string };
 type DailyStatus = {
   date_key: string;
-  auto_triggered_at: string | null;
   evening_press_time: string | null;
   evening_stood_down_at: string | null;
 };
@@ -18,10 +16,7 @@ type DayEntry = {
   dateKey: string;
   morning: Press[];
   evening: Press[];
-  reminders: Reminder[];
   standDowns: StandDown[];
-  buzzerActiveSince: Date | null;
-  buzzerActiveUntil: Date | null;
   stoodDown: boolean;
 };
 
@@ -38,7 +33,6 @@ export default function VerlaufPage() {
   const [days, setDays] = useState<DayEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const todayKey = getBerlinDateKey(new Date());
 
   useEffect(() => {
     async function load() {
@@ -49,9 +43,8 @@ export default function VerlaufPage() {
         return;
       }
 
-      const { presses, reminders, standDowns, dailyStatuses } = (await response.json()) as {
+      const { presses, standDowns, dailyStatuses } = (await response.json()) as {
         presses: Press[];
-        reminders: Reminder[];
         standDowns: StandDown[];
         dailyStatuses: DailyStatus[];
       };
@@ -60,23 +53,10 @@ export default function VerlaufPage() {
 
       setDays(
         dateKeys.map((dateKey) => {
-          const dayReminders = reminders
-            .filter((r) => getBerlinDateKey(new Date(r.created_at)) === dateKey)
-            .sort((a, b) => a.created_at.localeCompare(b.created_at));
           const dayStandDowns = standDowns
             .filter((s) => getBerlinDateKey(new Date(s.created_at)) === dateKey)
             .sort((a, b) => a.created_at.localeCompare(b.created_at));
           const dailyStatus = dailyStatuses.find((d) => d.date_key === dateKey);
-
-          // Frühester Zeitpunkt, seit dem an diesem Tag erinnert wurde - egal ob
-          // automatisch (Sonnenuntergang+1h) oder manuell ("Opa erinnern").
-          const activeSinceCandidates: number[] = [];
-          if (dailyStatus?.auto_triggered_at) {
-            activeSinceCandidates.push(new Date(dailyStatus.auto_triggered_at).getTime());
-          }
-          if (dayReminders.length > 0) {
-            activeSinceCandidates.push(new Date(dayReminders[0].created_at).getTime());
-          }
 
           // Alle Drücke des Tages, nicht nur der letzte - falls Opa mehrmals
           // drückt, sollen alle Zeitpunkte sichtbar sein.
@@ -90,17 +70,7 @@ export default function VerlaufPage() {
             evening: presses
               .filter((r) => r.type === "evening" && getBerlinDateKey(new Date(r.created_at)) === dateKey)
               .sort(sortByTime),
-            reminders: dayReminders,
             standDowns: dayStandDowns,
-            buzzerActiveSince:
-              activeSinceCandidates.length > 0 ? new Date(Math.min(...activeSinceCandidates)) : null,
-            // "Bis wann" gilt sowohl bei einem echten Abend-Druck als auch bei
-            // einer Entwarnung als beendet - beide stoppen den Piepser gleichermaßen.
-            buzzerActiveUntil: dailyStatus?.evening_press_time
-              ? new Date(dailyStatus.evening_press_time)
-              : dailyStatus?.evening_stood_down_at
-              ? new Date(dailyStatus.evening_stood_down_at)
-              : null,
             stoodDown: Boolean(dailyStatus?.evening_stood_down_at && !dailyStatus?.evening_press_time),
           };
         })
@@ -157,21 +127,11 @@ export default function VerlaufPage() {
                   )}
                 </div>
               </div>
-              {day.buzzerActiveSince && (
+              {/* Wer an diesem Tag entwarnt hat ("Alles in Ordnung - nur nicht
+                  gedrückt"). Stand früher im Piepser-Block, der seit v2.5.0
+                  wegfällt - deshalb jetzt eine eigene Fußzeile. */}
+              {day.standDowns.length > 0 && (
                 <div className="mt-3 flex flex-col gap-1 border-t border-border pt-3 text-sm">
-                  <div className="text-info">
-                    Erinnerung aktiv: {getBerlinTimeLabel(day.buzzerActiveSince)} Uhr
-                    {day.buzzerActiveUntil
-                      ? ` – ${getBerlinTimeLabel(day.buzzerActiveUntil)} Uhr`
-                      : day.dateKey === todayKey
-                      ? " – läuft noch"
-                      : ` (kein ${PRESS_LABEL.evening}-Druck registriert)`}
-                  </div>
-                  {day.reminders.map((reminder, index) => (
-                    <div key={`r${index}`} className="text-foreground-secondary">
-                      Erinnert von: {reminder.contact_name} um {getBerlinTimeLabel(new Date(reminder.created_at))} Uhr
-                    </div>
-                  ))}
                   {day.standDowns.map((standDown, index) => (
                     <div key={`s${index}`} className="text-warning">
                       Entwarnung von: {standDown.contact_name} um {getBerlinTimeLabel(new Date(standDown.created_at))}{" "}

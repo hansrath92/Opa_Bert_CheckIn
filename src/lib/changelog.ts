@@ -7,6 +7,15 @@ export type ChangelogEntry = {
 // Neueste Version zuerst. Kurze Stichpunkte - Details gehören in die Commit-Messages.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.5.0",
+    date: "2026-12-26",
+    changes: [
+      "Bei Opa piept es nicht mehr zur Erinnerung, weil er den Ton nicht hören konnte. Das kurze Ding-Dong beim Drücken bleibt",
+      "Der Button \"Opa erinnern\" ist weg. Fehlt eine Meldung, ruf Opa am besten direkt an",
+      "\"Alles in Ordnung - nur nicht gedrückt\" gibt es weiterhin: Es beendet den Alarm und informiert die anderen",
+    ],
+  },
+  {
     version: "2.4.2",
     date: "2026-11-18",
     changes: [

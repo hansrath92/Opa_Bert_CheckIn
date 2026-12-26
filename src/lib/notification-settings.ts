@@ -35,7 +35,6 @@ export function parseTime(value: string | null): { hour: number; minute: number 
 // fehlt:
 // - automatisch: Sonnenuntergang + eigene Toleranz-Stunden (wie bisher)
 // - fest: die gewählte Uhrzeit (Berliner Zeit) am heutigen Tag
-// Hinweis: Der Piepser bei Opa ist davon unabhängig (eigene globale Regel in buzzer.ts).
 export function getPersonalEveningDeadline(settings: NotificationSettings, sunset: Date, now: Date): Date {
   if (settings.missed_checkin_timing_mode === "fixed") {
     const time = parseTime(settings.missed_checkin_fixed_time);

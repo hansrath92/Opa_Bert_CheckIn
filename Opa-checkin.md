@@ -71,7 +71,8 @@ Kompakt: Supabase-Setup, Presses/Buzzer/Cron/Push-APIs, Dashboard, Pi-Skript, De
 - [ ] Prioritäts-/Eskalationsliste mit Abwesenheits-Schalter
 - [ ] Volles Eskalationssystem (Wer kümmert sich, SOS, Nachbar-Kontakt) – siehe Abschnitt 6
 - [ ] WhatsApp-Benachrichtigung
-- [ ] LED/Piepton-Feedback direkt am Button
+- [ ] LED-Feedback direkt am Button
+- [ ] Aufräumen nach Piepser-Entfernung (erst wenn Pi mit v2.5.0-Skript läuft): Route `/api/buzzer-status` löschen; DB-Reste `buzzer_triggers`, `daily_status.buzzer_manually_triggered/auto_triggered_at/buzzer_snoozed_at` erst nach Rückfrage entfernen
 - [ ] Pause-/Urlaubs-Modus
 - [ ] Wochenrückblick
 - [ ] Batteriestatus/Stromausfall-Erkennung beim Pi
@@ -89,3 +90,4 @@ Kompakt: Supabase-Setup, Presses/Buzzer/Cron/Push-APIs, Dashboard, Pi-Skript, De
 | 2026-09-26 | Vergleich mit externem Mockup ("Opa-Buzzer App") → Vorschläge für Redesign/Entwarnung/neue Namensgebung erarbeitet, Entscheidung noch offen (siehe Abschnitt 6/7) |
 | 2026-09-27 | Zwischen 1.0.0 und diesem Abgleich liefen 6 weitere Releases direkt im Repo (bis 1.7.0), u.a. Pi-Fixes und persönliche Benachrichtigungs-Einstellungen pro Person (Abend-Eskalationskette entfällt dadurch) - Details siehe CHANGELOG.md |
 | 2026-09-27 | Redesign v2 + "Entwarnung" auf Branch `redesign-v2` gebaut (Version 1.8.0 auf dem Branch): Design-Migration, neue Namensgebung, Zeitfenster-Anzeige, Entwarnung-Funktion. `incidents`/`incident_contacts`-Frage geklärt (werden gebraucht). Noch offen: Browser-Test, Migration 0012, Merge auf main |
+| 2026-12-26 | **Erinnerungs-Piepen entfernt (v2.5.0)**, weil Opa es nicht hört; das Ding-Dong beim Drücken bleibt bewusst. Button "Opa erinnern" + blauer "wird erinnert"-Zustand weg, Texte in Rundgang/Hilfe/Verlauf angepasst. Entwarnung bleibt (beendet Alarm, informiert andere). `/api/buzzer-status` antwortet nur noch "nicht piepen" für den alten Pi-Stand. DB unverändert. Pi-Skript muss per `git pull` + Neustart auf dem Pi aktualisiert werden |

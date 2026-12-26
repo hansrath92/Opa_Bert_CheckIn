@@ -69,7 +69,7 @@ Wichtig: Wirkt nur, wenn wirklich mehrere der Netzwerke gleichzeitig sichtbar si
 
 ## 3. Der App-Dienst (opa-checkin.service)
 
-Das ist das Programm, das dauerhaft im Hintergrund läuft (Button, Heartbeat, Buzzer).
+Das ist das Programm, das dauerhaft im Hintergrund läuft (Button mit Ding-Dong und Heartbeat). Seit Version 2.5.0 gibt es kein Erinnerungs-Piepen mehr.
 
 **Status prüfen:**
 ```bash
@@ -104,11 +104,11 @@ sudo systemctl restart opa-checkin.service
 
 ---
 
-## 3a. Automatischer nächtlicher Neustart (gegen hängende Buzzer-Threads)
+## 3a. Automatischer nächtlicher Neustart
 
-Der Buzzer-Thread ist schon zweimal lautlos hängengeblieben (kein Fehler im
-Log, Heartbeat lief unbeeinträchtigt weiter) - ein `restart` hat beide Male
-sofort geholfen. Statt darauf zu warten, dass es jemandem aus der Familie
+Ursprünglich eingeführt, weil der (seit v2.5.0 entfernte) Erinnerungs-Thread
+zweimal lautlos hängengeblieben war. Bleibt trotzdem aktiv: Ein frischer Start
+pro Nacht schadet nicht und fängt auch andere seltene Hänger ab. Statt darauf zu warten, dass es jemandem aus der Familie
 auffällt, startet ein systemd-Timer den Dienst automatisch jede Nacht um
 3 Uhr neu (lange nach dem Abend-Alarm, lange vor "Guten Morgen").
 
@@ -223,9 +223,9 @@ journalctl -u opa-checkin.service -n 30 --no-pager
 journalctl -u opa-checkin.service -f
 ```
 
-**Nach einem Begriff filtern** (z.B. nur Buzzer-Zeilen):
+**Nach einem Begriff filtern** (z.B. nur Heartbeat-Zeilen):
 ```bash
-journalctl -u opa-checkin.service -n 100 --no-pager | grep -i buzzer
+journalctl -u opa-checkin.service -n 100 --no-pager | grep -i heartbeat
 ```
 
 ---
@@ -244,7 +244,7 @@ sed -n '175,235p' /home/haensi/opa-checkin/pi/press_sender.py
 
 **Nach einem Begriff in einer Datei suchen (mit Zeilennummer):**
 ```bash
-grep -n "buzzer_loop" /home/haensi/opa-checkin/pi/press_sender.py
+grep -n "confirm_beep" /home/haensi/opa-checkin/pi/press_sender.py
 ```
 
 **Datei bearbeiten** (öffnet den Editor "nano"):
@@ -279,7 +279,7 @@ sudo systemctl restart opa-checkin.service
 Sind zum Ausprobieren gedacht (laufen NICHT automatisch, nur wenn ihr sie startet):
 
 ```bash
-python3 ~/opa-checkin/pi/test_buzzer.py       # Einfacher Piepton-Test (im Repo, Abschnitt "Backend direkt testen" unten)
+python3 ~/opa-checkin/pi/test_buzzer.py       # Einfacher Piepton-Test: prüft, ob der Summer fürs Ding-Dong funktioniert
 python3 ~/opa-checkin/test_button.py          # Button-Erkennung testen
 python3 ~/opa-checkin/test_buzzer_scan.py     # 10 Frequenzen durchtesten
 python3 ~/opa-checkin/test_buzzer_volume.py   # 10 Lautstärken durchtesten
@@ -298,8 +298,9 @@ Beenden mit **Strg+C**.
 Vom Pi ODER eurem eigenen Rechner aus (Secret aus der `.env`-Datei, Schritt 5):
 ```bash
 curl https://opa-bert-check-in.vercel.app/api/buzzer-status -H "x-api-key: EUER-SECRET"
-curl -X POST https://opa-bert-check-in.vercel.app/api/buzzer-trigger -H "x-api-key: EUER-SECRET"
 ```
+Antwortet seit v2.5.0 immer mit `{"shouldBuzz":false}` - zeigt nur, ob Adresse und
+Secret stimmen. (Die frühere Route `buzzer-trigger` gibt es nicht mehr.)
 
 ---
 
@@ -310,7 +311,7 @@ Pin-Zählung: Pin 1 = Ecke direkt bei der SD-Karte. Reihe entlangzählen: 1, 3, 
 | Bauteil | Anschluss 1 | Anschluss 2 | Hinweis |
 |---|---|---|---|
 | **Roter Button** | Physischer Pin 11 (GPIO17) | Physischer Pin 9 (GND) | Egal welches Bein wohin, keine Polung |
-| **Piezo-Summer** | Physischer Pin 13 (GPIO27) | Physischer Pin 14 (GND) | Egal welches Bein wohin, keine Polung |
+| **Piezo-Summer** (nur noch fürs Ding-Dong) | Physischer Pin 13 (GPIO27) | Physischer Pin 14 (GND) | Egal welches Bein wohin, keine Polung |
 
 Beide Bauteile hängen also in benachbarten Pin-Paaren (11+9, dann 13+14) – so bleibt es übersichtlich und nichts wird verwechselt.
 
@@ -323,5 +324,5 @@ Beide Bauteile hängen also in benachbarten Pin-Paaren (11+9, dann 13+14) – so
 | Haupt-Skript | `press_sender.py` |
 | systemd-Dienst-Name | `opa-checkin.service` |
 | Button | GPIO17 (physischer Pin 11) / GND (Pin 9), `bounce_time=0.5` |
-| Piezo-Summer | GPIO27 (physischer Pin 13) / GND (Pin 14), 2000 Hz, Lautstärke 0,3 |
+| Piezo-Summer | GPIO27 (physischer Pin 13) / GND (Pin 14), nur Ding-Dong beim Drücken (1000 + 1500 Hz), Lautstärke 0,3 |
 | Vercel-Domain | opa-bert-check-in.vercel.app |
