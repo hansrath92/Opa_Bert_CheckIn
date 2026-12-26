@@ -29,7 +29,7 @@ const STEPS: Step[] = [
     target: "status",
     title: "Der Status auf einen Blick",
     description:
-      "Grün: alles in Ordnung. Blau: Opa wird gerade per Knopfdruck an den Piepser erinnert. Orange: er hat sich nicht gemeldet, die Familie wurde schon benachrichtigt.",
+      "Grün: alles in Ordnung. Blau: eine Meldung steht noch aus, Opa hat aber noch Zeit. Orange: er hat sich nicht gemeldet, die Familie wurde schon benachrichtigt.",
   },
   {
     path: "/",
@@ -47,13 +47,6 @@ const STEPS: Step[] = [
   },
   {
     path: "/",
-    target: "remind",
-    title: "Opa erinnern",
-    description:
-      "Mit diesem Button löst du selbst jederzeit einen Piepton bei Opa zuhause aus - zusätzlich zur automatischen Erinnerung, die abends von selbst startet.",
-  },
-  {
-    path: "/",
     target: "call",
     title: "Opa anrufen",
     description: "Ein direkter Anruf bei Opa ist immer nur einen Fingertipp entfernt.",
@@ -62,14 +55,14 @@ const STEPS: Step[] = [
     path: "/",
     title: "Wenn eine Meldung fehlt",
     description:
-      "Weißt du, dass es Opa gutgeht, er aber einfach nicht gedrückt hat (z.B. beim Arzt)? Dann gibst du \"Alles in Ordnung\" - das stoppt den Piepser und informiert auch alle anderen, die schon benachrichtigt wurden.",
+      "Weißt du, dass es Opa gutgeht, er aber einfach nicht gedrückt hat (z.B. beim Arzt)? Dann gibst du \"Alles in Ordnung\" - das beendet den Alarm und informiert auch alle anderen, die schon benachrichtigt wurden.",
   },
   {
     path: "/verlauf",
     target: "verlauf-list",
     title: "Verlauf-Tab",
     description:
-      "Hier siehst du die letzten sieben Tage im Detail, inklusive aller manuellen Erinnerungen und Entwarnungen.",
+      "Hier siehst du die letzten sieben Tage im Detail, inklusive aller Entwarnungen.",
   },
   {
     path: "/einstellungen",
@@ -107,8 +100,8 @@ export default function OnboardingTour({ onClose }: { onClose: () => void }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
   // Erklär-Leiste klebt normalerweise unten - steht das erklärte Element
-  // selbst in der unteren Bildschirmhälfte (z.B. "Opa erinnern"/"Opa
-  // anrufen" ganz unten auf "Heute"), würde sie es sonst zudecken. Dann
+  // selbst in der unteren Bildschirmhälfte (z.B. "Opa anrufen" ganz unten
+  // auf "Heute"), würde sie es sonst zudecken. Dann
   // zeigt sie stattdessen oben an.
   const [sheetOnTop, setSheetOnTop] = useState(false);
   const step = STEPS[stepIndex];
@@ -123,7 +116,7 @@ export default function OnboardingTour({ onClose }: { onClose: () => void }) {
 
   // Zielelement suchen und vermessen, sobald wir auf der richtigen Seite sind.
   // Kein target (reine Erklär-Folie) oder kein Treffer (z.B. weil der
-  // "Opa erinnern"-Button gerade ausgeblendet ist) -> rect bleibt null, die
+  // Element gerade ausgeblendet ist) -> rect bleibt null, die
   // Erklär-Leiste zeigt dann einfach ohne Spotlight an, nur abgedunkelt.
   useEffect(() => {
     if (pathname !== step.path || !step.target) {

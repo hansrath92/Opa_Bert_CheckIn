@@ -58,8 +58,9 @@ export async function POST(request: NextRequest) {
     .update({ responded_at: new Date().toISOString(), response: "stood_down" })
     .eq("id", myStep.id);
 
-  // 3. Piepser bei Opa stoppen - genau wie bei einem echten Knopfdruck, aber
-  //    über ein eigenes Feld (kein vorgetäuschter Druck, siehe daily_status).
+  // 3. Tag als "entwarnt" markieren - über ein eigenes Feld, damit es kein
+  //    vorgetäuschter Knopfdruck ist (siehe daily_status). Der Verlauf-Tab
+  //    zeigt den Abend damit als "Entwarnt" an.
   const { error: statusError } = await supabaseAdmin
     .from("daily_status")
     .upsert({ date_key: todayKey, evening_stood_down_at: new Date().toISOString() }, { onConflict: "date_key" });

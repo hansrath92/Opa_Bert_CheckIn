@@ -17,15 +17,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  // daily_status mitpflegen: ein abendlicher Druck beendet automatisch den
-  // Buzzer-Zustand, weil /api/buzzer-status dann "evening_press_time gesetzt" sieht.
-  // buzzer_manually_triggered wird bei JEDEM Druck (auch morgens) zurückgesetzt -
-  // sonst bleibt ein einzelnes "Opa erinnern" für den Rest des Tages aktiv, selbst
-  // wenn Opa längst geantwortet hat, weil das Flag sonst nirgendwo zurückgesetzt wird.
+  // daily_status mitpflegen: Uhrzeit des Drucks für den heutigen Tag merken
+  // (der Verlauf-Tab liest daraus z.B., ob ein Abend echt gedrückt oder nur
+  // entwarnt wurde). Die alte Piepser-Spalte buzzer_manually_triggered wird
+  // seit v2.5.0 nicht mehr gebraucht und bleibt in der Datenbank einfach stehen.
   const dailyStatusUpdate =
-    type === "morning"
-      ? { morning_press_time: now.toISOString(), buzzer_manually_triggered: false }
-      : { evening_press_time: now.toISOString(), buzzer_manually_triggered: false };
+    type === "morning" ? { morning_press_time: now.toISOString() } : { evening_press_time: now.toISOString() };
 
   const { error: dailyStatusError } = await supabaseAdmin
     .from("daily_status")
